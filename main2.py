@@ -21,7 +21,7 @@ from telegram.ext import Application, CommandHandler, CallbackQueryHandler, Mess
 from dotenv import load_dotenv
 
 from config import ConfigManager
-from broker import KoreaInvestmentBroker
+from broker import create_broker
 from strategy import InfiniteStrategy
 from telegram_bot import TelegramController
 from queue_ledger import QueueLedger
@@ -61,12 +61,17 @@ try:
 except ValueError:
     ADMIN_CHAT_ID = None
 
-APP_KEY = os.getenv("APP_KEY")
-APP_SECRET = os.getenv("APP_SECRET")
-CANO = os.getenv("CANO")
+BROKER = str(os.getenv("BROKER", "kis") or "kis").strip().lower()
+APP_KEY = os.getenv("APP_KEY") or os.getenv("MERITZ_APP_KEY")
+APP_SECRET = os.getenv("APP_SECRET") or os.getenv("MERITZ_APP_SECRET")
+CANO = os.getenv("CANO") or os.getenv("MERITZ_CANO") or "meritz"
 ACNT_PRDT_CD = os.getenv("ACNT_PRDT_CD", "01")
 
-if not all([TELEGRAM_TOKEN, APP_KEY, APP_SECRET, CANO, ADMIN_CHAT_ID]):
+_required = [TELEGRAM_TOKEN, APP_KEY, APP_SECRET, ADMIN_CHAT_ID]
+if BROKER not in ("meritz", "imeritz", "메리츠"):
+    _required.append(os.getenv("CANO"))
+
+if not all(_required):
     print("❌ [치명적 오류] .env 파일에 봇 구동 필수 키가 누락되었습니다. 봇을 종료합니다.")
     exit(1)
 
@@ -200,7 +205,7 @@ def main():
     perform_self_cleaning()
     cfg.set_chat_id(ADMIN_CHAT_ID)
     
-    broker = KoreaInvestmentBroker(APP_KEY, APP_SECRET, CANO, ACNT_PRDT_CD)
+    broker = create_broker(APP_KEY, APP_SECRET, CANO, ACNT_PRDT_CD)
     strategy = InfiniteStrategy(cfg)
     queue_ledger = QueueLedger()
     
